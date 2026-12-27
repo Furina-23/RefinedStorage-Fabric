@@ -17,3 +17,6 @@ out/
 /bin/
 logs/
 **/.DS_Store
+
+# Local compatibility notes and manual test records
+/docs/
