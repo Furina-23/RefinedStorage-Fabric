@@ -2,12 +2,12 @@ package com.refinedmods.refinedstorage.item.property;
 
 import com.refinedmods.refinedstorage.apiimpl.network.Network;
 import com.refinedmods.refinedstorage.block.ControllerBlock;
-import com.refinedmods.refinedstorage.energy.ItemEnergyStorageFactory;
+import com.refinedmods.refinedstorage.energy.EnergyItems;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.item.ItemPropertyFunction;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
-import com.refinedmods.refinedstorage.transfer.energy.IEnergyStorage;
+import team.reborn.energy.api.EnergyStorage;
 
 import javax.annotation.Nullable;
 
@@ -19,12 +19,9 @@ public class ControllerItemPropertyGetter implements ItemPropertyFunction {
             return toModelValue(ControllerBlock.EnergyType.ON);
         }
 
-        IEnergyStorage storage = ItemEnergyStorageFactory.get(stack);
-        if (storage != null) {
-            return toModelValue(Network.getEnergyType(storage.getEnergyStored(), storage.getMaxEnergyStored()));
-        }
-
-        return toModelValue(ControllerBlock.EnergyType.ON);
+        EnergyStorage storage = EnergyItems.view(stack);
+        return storage == EnergyStorage.EMPTY ? toModelValue(ControllerBlock.EnergyType.ON)
+            : toModelValue(Network.getEnergyType(storage.getAmount(), storage.getCapacity()));
     }
 
     static float toModelValue(ControllerBlock.EnergyType type) {

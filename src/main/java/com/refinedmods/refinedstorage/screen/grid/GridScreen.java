@@ -35,6 +35,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.client.gui.screens.inventory.tooltip.DefaultTooltipPositioner;
+import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
@@ -50,6 +51,7 @@ import org.lwjgl.glfw.GLFW;
 import java.util.ArrayList;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Optional;
 
 public class GridScreen extends BaseScreen<GridContainerMenu> implements IScreenInfoProvider {
     private static final ResourceLocation PORTABLE_GRID_TEXTURE = new ResourceLocation(RS.ID, "textures/gui/portable_grid.png");
@@ -333,6 +335,26 @@ public class GridScreen extends BaseScreen<GridContainerMenu> implements IScreen
         return slotNumberY;
     }
 
+    /** Resolves a displayed item at current screen coordinates, independently of the last render. */
+    public Optional<HoveredStorageItem> getHoveredStorageItem(double mouseX, double mouseY) {
+        if (searchField == null || searchField.isFocused() || scrollbar == null || !grid.isGridActive()) {
+            return Optional.empty();
+        }
+
+        List<IGridStack> stacks = view.getStacks();
+        return GridStorageSlot.find(mouseX - leftPos, mouseY - topPos, getVisibleRows(), scrollbar.getOffset(), stacks.size())
+            .flatMap(slot -> {
+                if (!(stacks.get(slot.index()).getIngredient() instanceof ItemStack stack) || stack.isEmpty()) {
+                    return Optional.empty();
+                }
+                return Optional.of(new HoveredStorageItem(stack.copyWithCount(1),
+                    new Rect2i(leftPos + slot.x(), topPos + slot.y(), GridStorageSlot.ITEM_SIZE, GridStorageSlot.ITEM_SIZE)));
+            });
+    }
+
+    public record HoveredStorageItem(ItemStack stack, Rect2i area) {
+    }
+
     private boolean isOverClear(double mouseX, double mouseY) {
         int y = getTopHeight() + (getVisibleRows() * 18) + 4;
 
@@ -438,19 +460,20 @@ public class GridScreen extends BaseScreen<GridContainerMenu> implements IScreen
         renderString(graphics, 7, 7, title.getString());
         renderString(graphics, 7, getYPlayerInventory() - 12, I18n.get("container.inventory"));
 
-        int x = 8;
-        int y = 19;
+        int x = GridStorageSlot.LEFT;
+        int y = GridStorageSlot.TOP;
 
         this.slotNumber = -1;
         this.slotNumberX = -1;
         this.slotNumberY = -1;
 
-        int slot = scrollbar != null ? (scrollbar.getOffset() * 9) : 0;
+        int slot = scrollbar != null ? scrollbar.getOffset() * GridStorageSlot.COLUMNS : 0;
 
         Lighting.setupFor3DItems();
 
-        for (int i = 0; i < 9 * getVisibleRows(); ++i) {
-            if (RenderUtils.inBounds(x, y, 16, 16, mouseX, mouseY) || !grid.isGridActive()) {
+        for (int i = 0; i < GridStorageSlot.COLUMNS * getVisibleRows(); ++i) {
+            boolean hovered = RenderUtils.inBounds(x, y, GridStorageSlot.ITEM_SIZE, GridStorageSlot.ITEM_SIZE, mouseX, mouseY);
+            if (hovered || !grid.isGridActive()) {
                 this.slotNumber = slot;
                 this.slotNumberX = x;
                 this.slotNumberY = y;
@@ -460,25 +483,25 @@ public class GridScreen extends BaseScreen<GridContainerMenu> implements IScreen
                 view.getStacks().get(slot).draw(graphics, this, x, y);
             }
 
-            if (RenderUtils.inBounds(x, y, 16, 16, mouseX, mouseY) || !grid.isGridActive()) {
+            if (hovered || !grid.isGridActive()) {
                 int color = grid.isGridActive() ? -2130706433 : 0xFF5B5B5B;
 
                 graphics.pose().pushPose();
                 graphics.pose().translate(0, 0, 300);
                 RenderSystem.disableDepthTest();
                 RenderSystem.colorMask(true, true, true, false);
-                graphics.fillGradient(x, y, x + 16, y + 16, color, color);
+                graphics.fillGradient(x, y, x + GridStorageSlot.ITEM_SIZE, y + GridStorageSlot.ITEM_SIZE, color, color);
                 RenderSystem.colorMask(true, true, true, true);
                 graphics.pose().popPose();
             }
 
             slot++;
 
-            x += 18;
+            x += GridStorageSlot.PITCH;
 
-            if ((i + 1) % 9 == 0) {
-                x = 8;
-                y += 18;
+            if ((i + 1) % GridStorageSlot.COLUMNS == 0) {
+                x = GridStorageSlot.LEFT;
+                y += GridStorageSlot.PITCH;
             }
         }
 

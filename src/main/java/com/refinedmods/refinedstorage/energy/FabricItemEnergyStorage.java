@@ -1,43 +1,41 @@
 package com.refinedmods.refinedstorage.energy;
 
-import com.refinedmods.refinedstorage.transfer.energy.IEnergyStorage;
 import net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
 import net.fabricmc.fabric.api.transfer.v1.storage.StoragePreconditions;
-import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
-import net.minecraft.world.item.Item;
+import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
+import net.fabricmc.fabric.api.transfer.v1.transaction.base.SnapshotParticipant;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
 import team.reborn.energy.api.EnergyStorage;
 
-/** Energy access through the containing slot, preserving the existing Energy NBT. */
-final class FabricItemEnergyStorage implements EnergyStorage {
-    private final Item item;
-    private final ContainerItemContext context;
+/** A single energy item in its owning slot, with the original integer Energy tag. */
+final class FabricItemEnergyStorage extends SnapshotParticipant<ItemVariant> implements EnergyStorage {
+    private static final String NBT_ENERGY = "Energy";
 
-    FabricItemEnergyStorage(Item item, ContainerItemContext context) {
-        this.item = item;
+    private final ContainerItemContext context;
+    private final int capacity;
+    private ItemVariant expected;
+
+    FabricItemEnergyStorage(ItemStack stack, ContainerItemContext context, int capacity) {
         this.context = context;
+        this.capacity = capacity;
+        this.expected = ItemVariant.of(stack);
     }
 
-    private IEnergyStorage getStorage() {
-        ItemVariant variant = context.getItemVariant();
-        if (variant.isBlank() || variant.getItem() != item || !acceptsCount(context.getAmount())) {
-            return null;
-        }
-        return ItemEnergyStorageFactory.get(variant.toStack());
+    private boolean isCurrent() {
+        return !expected.isBlank() && expected.equals(context.getItemVariant()) && context.getAmount() == 1;
     }
 
     @Override
     public boolean supportsInsertion() {
-        IEnergyStorage storage = getStorage();
-        return storage != null && storage.canReceive();
+        return isCurrent();
     }
 
     @Override
     public boolean supportsExtraction() {
-        IEnergyStorage storage = getStorage();
-        return storage != null && storage.canExtract();
+        return isCurrent();
     }
 
     @Override
@@ -52,21 +50,31 @@ final class FabricItemEnergyStorage implements EnergyStorage {
 
     private long transfer(long maxAmount, TransactionContext transaction, boolean insert) {
         StoragePreconditions.notNegative(maxAmount);
-        if (getStorage() == null) {
+        if (!isCurrent()) {
             return 0;
         }
-        ItemVariant original = context.getItemVariant();
-        ItemStack updated = original.toStack();
-        IEnergyStorage storage = ItemEnergyStorageFactory.get(updated);
-        int limit = (int) Math.min(maxAmount, Integer.MAX_VALUE);
-        int transferred = insert ? storage.receiveEnergy(limit, false) : storage.extractEnergy(limit, false);
+        int stored = readAmount();
+        long transferred = Math.min(maxAmount, insert ? (long) capacity - stored : stored);
         if (transferred <= 0) {
             return 0;
         }
-        // Replace the single item atomically, rolling back if insertion fails.
+
+        ItemVariant original = expected;
+        CompoundTag tag = original.copyNbt();
+        if (tag == null) {
+            tag = new CompoundTag();
+        }
+        tag.putInt(NBT_ENERGY, (int) (stored + (insert ? transferred : -transferred)));
+        ItemVariant updated = ItemVariant.of(original.getItem(), tag);
+
+        // Only the original slot may receive the updated item. Never let a context's
+        // overflow policy redirect the item elsewhere (or drop it into the world).
+        var slot = context.getMainSlot();
         try (Transaction nested = transaction.openNested()) {
-            if (context.extract(original, 1, nested) == 1
-                && context.insert(ItemVariant.of(updated), 1, nested) == 1) {
+            if (slot.extract(original, 1, nested) == 1 && slot.getAmount() == 0 && slot.isResourceBlank()
+                && slot.insert(updated, 1, nested) == 1 && slot.getAmount() == 1 && updated.equals(slot.getResource())) {
+                updateSnapshots(nested);
+                expected = updated;
                 nested.commit();
                 return transferred;
             }
@@ -74,19 +82,28 @@ final class FabricItemEnergyStorage implements EnergyStorage {
         return 0;
     }
 
-    static boolean acceptsCount(long count) {
-        return count == 1;
+    private int readAmount() {
+        CompoundTag tag = expected.getNbt();
+        return tag == null ? 0 : Math.max(0, tag.getInt(NBT_ENERGY));
     }
 
     @Override
     public long getAmount() {
-        IEnergyStorage storage = getStorage();
-        return storage == null ? 0 : storage.getEnergyStored();
+        return isCurrent() ? readAmount() : 0;
     }
 
     @Override
     public long getCapacity() {
-        IEnergyStorage storage = getStorage();
-        return storage == null ? 0 : storage.getMaxEnergyStored();
+        return isCurrent() ? capacity : 0;
+    }
+
+    @Override
+    protected ItemVariant createSnapshot() {
+        return expected;
+    }
+
+    @Override
+    protected void readSnapshot(ItemVariant snapshot) {
+        expected = snapshot;
     }
 }

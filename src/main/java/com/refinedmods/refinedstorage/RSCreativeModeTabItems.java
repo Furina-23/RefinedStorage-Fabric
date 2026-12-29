@@ -75,6 +75,8 @@ public class RSCreativeModeTabItems {
         add(output, RSItems.CREATIVE_WIRELESS_GRID);
         add(output, RSItems.WIRELESS_FLUID_GRID);
         add(output, RSItems.CREATIVE_WIRELESS_FLUID_GRID);
+        add(output, RSItems.WIRELESS_CRAFTING_GRID);
+        add(output, RSItems.CREATIVE_WIRELESS_CRAFTING_GRID);
         add(output, RSItems.WIRELESS_CRAFTING_MONITOR);
         add(output, RSItems.CREATIVE_WIRELESS_CRAFTING_MONITOR);
 

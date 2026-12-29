@@ -36,7 +36,7 @@ import com.refinedmods.refinedstorage.inventory.item.validator.StorageDiskItemVa
 import com.refinedmods.refinedstorage.inventory.player.PlayerSlot;
 import com.refinedmods.refinedstorage.item.WirelessGridItem;
 import com.refinedmods.refinedstorage.item.blockitem.PortableGridBlockItem;
-import com.refinedmods.refinedstorage.energy.ItemEnergyStorageFactory;
+import com.refinedmods.refinedstorage.energy.EnergyItems;
 import com.refinedmods.refinedstorage.network.grid.PortableGridSettingsUpdateMessage;
 import com.refinedmods.refinedstorage.screen.BaseScreen;
 import com.refinedmods.refinedstorage.screen.grid.GridScreen;
@@ -49,7 +49,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.CraftingContainer;
 import net.minecraft.world.inventory.ResultContainer;
 import net.minecraft.world.item.ItemStack;
-import com.refinedmods.refinedstorage.transfer.energy.IEnergyStorage;
+import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
+import team.reborn.energy.api.EnergyStorage;
 import com.refinedmods.refinedstorage.transfer.item.IItemHandlerModifiable;
 
 import javax.annotation.Nullable;
@@ -189,22 +190,34 @@ public class PortableGrid implements IGrid, IPortableGrid, IStorageDiskContainer
 
     @Override
     public void drainEnergy(int energy) {
-        if (RS.SERVER_CONFIG.getPortableGrid().getUseEnergy() && ((PortableGridBlockItem) stack.getItem()).getType() != PortableGridBlockItem.Type.CREATIVE) {
-            IEnergyStorage energyStorage = ItemEnergyStorageFactory.get(stack);
-            if (energyStorage != null) {
-                energyStorage.extractEnergy(energy, false);
+        if (player == null || player.level().isClientSide || !usesEnergy()) {
+            return;
+        }
+        EnergyStorage storage = slot.findEnergy(player.getInventory(), stack);
+        if (storage != null) {
+            try (Transaction tx = Transaction.openOuter()) {
+                storage.extract(energy, tx);
+                tx.commit();
             }
         }
     }
 
+    private boolean usesEnergy() {
+        return RS.SERVER_CONFIG.getPortableGrid().getUseEnergy()
+            && ((PortableGridBlockItem) stack.getItem()).getType() != PortableGridBlockItem.Type.CREATIVE;
+    }
+
     @Override
     public int getEnergy() {
-        if (RS.SERVER_CONFIG.getPortableGrid().getUseEnergy() && ((PortableGridBlockItem) stack.getItem()).getType() != PortableGridBlockItem.Type.CREATIVE) {
-            IEnergyStorage energyStorage = ItemEnergyStorageFactory.get(stack);
-            return energyStorage == null ? RS.SERVER_CONFIG.getPortableGrid().getCapacity() : energyStorage.getEnergyStored();
+        if (!usesEnergy()) {
+            return RS.SERVER_CONFIG.getPortableGrid().getCapacity();
         }
-
-        return RS.SERVER_CONFIG.getPortableGrid().getCapacity();
+        if (player == null || player.level().isClientSide) {
+            ItemStack liveStack = player == null ? ItemStack.EMPTY : slot.getStackFromSlot(player);
+            return (int) EnergyItems.view(liveStack.is(stack.getItem()) ? liveStack : stack).getAmount();
+        }
+        EnergyStorage storage = slot.findEnergy(player.getInventory(), stack);
+        return storage == null ? 0 : (int) storage.getAmount();
     }
 
     @Override
@@ -449,9 +462,10 @@ public class PortableGrid implements IGrid, IPortableGrid, IStorageDiskContainer
 
     @Override
     public boolean isGridActive() {
-        if (RS.SERVER_CONFIG.getPortableGrid().getUseEnergy() &&
-            ((PortableGridBlockItem) stack.getItem()).getType() != PortableGridBlockItem.Type.CREATIVE &&
-            getEnergy() <= RS.SERVER_CONFIG.getPortableGrid().getOpenUsage()) {
+        if (player != null && !player.level().isClientSide && !slot.containsSingle(player.getInventory(), stack)) {
+            return false;
+        }
+        if (usesEnergy() && getEnergy() <= RS.SERVER_CONFIG.getPortableGrid().getOpenUsage()) {
             return false;
         }
 

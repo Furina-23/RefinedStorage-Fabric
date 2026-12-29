@@ -4,7 +4,7 @@ plugins {
 }
 
 group = 'com.refinedmods'
-version = project.findProperty('mod_version') ?: '1.12.4-fabric.1'
+version = project.findProperty('mod_version') ?: '1.12.4-fabric.4'
 
 base {
     archivesName = 'refinedstorage-fabric'
@@ -18,11 +18,17 @@ tasks.register('versionedRemapJar', Copy) {
     dependsOn tasks.named('remapJar')
     from tasks.named('remapJar').flatMap { it.archiveFile }
     into layout.buildDirectory.dir('libs')
-    rename { 'refinedstorage-fabric-1.20.1.jar' }
+    def releaseVersion = providers.gradleProperty('release_version').orElse('1.0.2')
+    inputs.property('releaseVersion', releaseVersion)
+    rename { "refinedstorage-fabric-1.20.1-${releaseVersion.get()}.jar" }
 }
 
 repositories {
     maven { url = 'https://maven.fabricmc.net/' }
+    maven {
+        url = 'https://maven.blamejared.com/'
+        content { includeGroup 'mezz.jei' }
+    }
     mavenCentral()
 }
 
@@ -33,6 +39,8 @@ dependencies {
     modImplementation 'net.fabricmc.fabric-api:fabric-api:0.92.12+1.20.1'
     modImplementation 'teamreborn:energy:3.0.0'
     include 'teamreborn:energy:3.0.0'
+    // JEI discovers the optional client plugin through its own Fabric entrypoint.
+    modCompileOnly 'mezz.jei:jei-1.20.1-common-api:15.2.0.22'
     compileOnly 'com.google.code.findbugs:jsr305:3.0.2'
     testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
 }
@@ -49,6 +57,12 @@ configurations {
     integrationTestRuntimeOnly.extendsFrom testRuntimeOnly
 }
 
+dependencies {
+    // Apply Fabric's item/registry mixins in JUnit without invoking a game entrypoint.
+    integrationTestRuntimeOnly 'net.fabricmc:fabric-loader-junit:0.19.5'
+    integrationTestRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.10.2'
+}
+
 tasks.withType(Test).configureEach {
     useJUnitPlatform()
 }
@@ -58,6 +72,11 @@ tasks.register('integrationTest', Test) {
     group = 'verification'
     testClassesDirs = sourceSets.integrationTest.output.classesDirs
     classpath = sourceSets.integrationTest.runtimeClasspath
+    def junitWorkDir = layout.buildDirectory.dir('headless-integration')
+    doFirst {
+        junitWorkDir.get().asFile.mkdirs()
+        workingDir = junitWorkDir.get().asFile
+    }
     shouldRunAfter test
 }
 

@@ -22,7 +22,7 @@ public class PortableGridBlockLootFunction extends LootItemConditionalFunction {
         BlockEntity blockEntity = lootContext.getParamOrNull(LootContextParams.BLOCK_ENTITY);
 
         if (blockEntity instanceof PortableGridBlockEntity) {
-            ((PortableGridBlockEntity) blockEntity).applyDataFromBlockEntityToItem(stack);
+            return ((PortableGridBlockEntity) blockEntity).applyDataFromBlockEntityToItem(stack);
         }
 
         return stack;

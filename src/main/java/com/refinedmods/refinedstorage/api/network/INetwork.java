@@ -14,7 +14,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import com.refinedmods.refinedstorage.transfer.energy.IEnergyStorage;
+import team.reborn.energy.api.EnergyStorage;
 import com.refinedmods.refinedstorage.transfer.FluidStack;
 
 import javax.annotation.Nonnull;
@@ -32,7 +32,7 @@ public interface INetwork {
     /**
      * @return the energy storage
      */
-    IEnergyStorage getEnergyStorage();
+    EnergyStorage getEnergyStorage();
 
     /**
      * @return the network type

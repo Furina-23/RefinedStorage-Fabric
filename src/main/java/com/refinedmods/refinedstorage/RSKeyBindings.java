@@ -40,6 +40,13 @@ public final class RSKeyBindings {
         RS.NAME
     );
 
+    public static final KeyMapping OPEN_WIRELESS_CRAFTING_GRID = new KeyMapping(
+        "key.refinedstorageaddons.openWirelessCraftingGrid",
+        InputConstants.Type.KEYSYM,
+        GLFW.GLFW_KEY_G,
+        RS.NAME
+    );
+
     public static final KeyMapping OPEN_PORTABLE_GRID = new KeyMapping(
         "key.refinedstorage.openPortableGrid",
         InputConstants.Type.KEYSYM,

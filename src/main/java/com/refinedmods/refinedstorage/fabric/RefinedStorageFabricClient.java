@@ -9,6 +9,7 @@ import com.refinedmods.refinedstorage.apiimpl.API;
 import com.refinedmods.refinedstorage.container.CrafterContainerMenu;
 import com.refinedmods.refinedstorage.container.CrafterManagerContainerMenu;
 import com.refinedmods.refinedstorage.container.slot.CrafterManagerSlot;
+import com.refinedmods.refinedstorage.item.WirelessCraftingGridItem;
 import com.refinedmods.refinedstorage.item.property.ControllerItemPropertyGetter;
 import com.refinedmods.refinedstorage.item.property.NetworkItemPropertyGetter;
 import com.refinedmods.refinedstorage.item.property.SecurityCardItemPropertyGetter;
@@ -118,14 +119,18 @@ public final class RefinedStorageFabricClient implements ClientModInitializer {
         KeyBindingHelper.registerKeyBinding(RSKeyBindings.OPEN_WIRELESS_GRID);
         KeyBindingHelper.registerKeyBinding(RSKeyBindings.OPEN_WIRELESS_FLUID_GRID);
         KeyBindingHelper.registerKeyBinding(RSKeyBindings.OPEN_WIRELESS_CRAFTING_MONITOR);
+        KeyBindingHelper.registerKeyBinding(RSKeyBindings.OPEN_WIRELESS_CRAFTING_GRID);
         KeyBindingHelper.registerKeyBinding(RSKeyBindings.OPEN_PORTABLE_GRID);
     }
 
     private static void registerItemProperties() {
         ResourceLocation connected = new ResourceLocation(RS.ID, "connected");
+        ResourceLocation legacyConnected = new ResourceLocation(WirelessCraftingGridItem.LEGACY_NAMESPACE, "connected");
         SecurityCardItemPropertyGetter security = new SecurityCardItemPropertyGetter();
         ControllerItemPropertyGetter controllerEnergy = new ControllerItemPropertyGetter();
         NetworkItemPropertyGetter network = new NetworkItemPropertyGetter();
+        ItemProperties.register(RSItems.WIRELESS_CRAFTING_GRID.get(), legacyConnected, network::call);
+        ItemProperties.register(RSItems.CREATIVE_WIRELESS_CRAFTING_GRID.get(), legacyConnected, network::call);
         ItemProperties.register(RSItems.SECURITY_CARD.get(), new ResourceLocation(RS.ID, "active"), (stack, level, entity, seed) -> security.call(stack, level, entity, seed));
         RSItems.CONTROLLER.values().forEach(controller -> ItemProperties.register(controller.get(), new ResourceLocation(RS.ID, "energy_type"), (stack, level, entity, seed) -> controllerEnergy.call(stack, level, entity, seed)));
         RSItems.CREATIVE_CONTROLLER.values().forEach(controller -> ItemProperties.register(controller.get(), new ResourceLocation(RS.ID, "energy_type"), (stack, level, entity, seed) -> controllerEnergy.call(stack, level, entity, seed)));

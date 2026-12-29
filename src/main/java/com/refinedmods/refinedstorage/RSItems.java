@@ -22,6 +22,7 @@ import java.util.*;
 
 public final class RSItems {
     public static final DeferredRegister<Item> ITEMS = DeferredRegister.create(RSRegistries.ITEMS, RS.ID);
+    private static final DeferredRegister<Item> LEGACY_ADDON_ITEMS = DeferredRegister.create(RSRegistries.ITEMS, WirelessCraftingGridItem.LEGACY_NAMESPACE);
 
     public static final RegistryObject<QuartzEnrichedIronItem> QUARTZ_ENRICHED_IRON;
     public static final RegistryObject<SiliconItem> SILICON;
@@ -38,6 +39,8 @@ public final class RSItems {
     public static final RegistryObject<WirelessGridItem> CREATIVE_WIRELESS_GRID;
     public static final RegistryObject<WirelessFluidGridItem> WIRELESS_FLUID_GRID;
     public static final RegistryObject<WirelessFluidGridItem> CREATIVE_WIRELESS_FLUID_GRID;
+    public static final RegistryObject<WirelessCraftingGridItem> WIRELESS_CRAFTING_GRID;
+    public static final RegistryObject<WirelessCraftingGridItem> CREATIVE_WIRELESS_CRAFTING_GRID;
     public static final RegistryObject<PortableGridBlockItem> PORTABLE_GRID;
     public static final RegistryObject<PortableGridBlockItem> CREATIVE_PORTABLE_GRID;
     public static final RegistryObject<WirelessCraftingMonitorItem> WIRELESS_CRAFTING_MONITOR;
@@ -208,6 +211,8 @@ public final class RSItems {
         CREATIVE_WIRELESS_GRID = ITEMS.register("creative_wireless_grid", () -> new WirelessGridItem(WirelessGridItem.Type.CREATIVE));
         WIRELESS_FLUID_GRID = ITEMS.register("wireless_fluid_grid", () -> new WirelessFluidGridItem(WirelessFluidGridItem.Type.NORMAL));
         CREATIVE_WIRELESS_FLUID_GRID = ITEMS.register("creative_wireless_fluid_grid", () -> new WirelessFluidGridItem(WirelessFluidGridItem.Type.CREATIVE));
+        WIRELESS_CRAFTING_GRID = LEGACY_ADDON_ITEMS.register("wireless_crafting_grid", () -> new WirelessCraftingGridItem(WirelessCraftingGridItem.Type.NORMAL));
+        CREATIVE_WIRELESS_CRAFTING_GRID = LEGACY_ADDON_ITEMS.register("creative_wireless_crafting_grid", () -> new WirelessCraftingGridItem(WirelessCraftingGridItem.Type.CREATIVE));
         WIRELESS_CRAFTING_MONITOR = ITEMS.register("wireless_crafting_monitor", () -> new WirelessCraftingMonitorItem(WirelessCraftingMonitorItem.Type.NORMAL));
         CREATIVE_WIRELESS_CRAFTING_MONITOR = ITEMS.register("creative_wireless_crafting_monitor", () -> new WirelessCraftingMonitorItem(WirelessCraftingMonitorItem.Type.CREATIVE));
 
@@ -223,6 +228,7 @@ public final class RSItems {
 
     public static void register() {
         ITEMS.register();
+        LEGACY_ADDON_ITEMS.register();
     }
 }
 

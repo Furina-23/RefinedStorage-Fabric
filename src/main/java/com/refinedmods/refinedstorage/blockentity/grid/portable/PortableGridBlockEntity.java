@@ -46,7 +46,7 @@ import com.refinedmods.refinedstorage.inventory.item.validator.StorageDiskItemVa
 import com.refinedmods.refinedstorage.inventory.listener.BlockEntityInventoryListener;
 import com.refinedmods.refinedstorage.item.WirelessGridItem;
 import com.refinedmods.refinedstorage.item.blockitem.PortableGridBlockItem;
-import com.refinedmods.refinedstorage.energy.ItemEnergyStorageFactory;
+import com.refinedmods.refinedstorage.energy.EnergyItems;
 import com.refinedmods.refinedstorage.screen.BaseScreen;
 import com.refinedmods.refinedstorage.screen.grid.GridScreen;
 import com.refinedmods.refinedstorage.util.LevelUtils;
@@ -66,8 +66,9 @@ import net.minecraft.world.inventory.CraftingContainer;
 import net.minecraft.world.inventory.ResultContainer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
-import com.refinedmods.refinedstorage.transfer.energy.EnergyStorage;
-import com.refinedmods.refinedstorage.transfer.energy.IEnergyStorage;
+import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
+import team.reborn.energy.api.EnergyStorage;
+import team.reborn.energy.api.base.SimpleEnergyStorage;
 import com.refinedmods.refinedstorage.transfer.FluidStack;
 import com.refinedmods.refinedstorage.transfer.item.IItemHandlerModifiable;
 
@@ -142,7 +143,7 @@ public class PortableGridBlockEntity extends BaseBlockEntity implements IGrid, I
     private final FilterItemHandler filter = (FilterItemHandler) new FilterItemHandler(filters, tabs).addListener(new BlockEntityInventoryListener(this));
     private final PortableItemGridHandler itemHandler = new PortableItemGridHandler(this, this);
     private final PortableFluidGridHandler fluidHandler = new PortableFluidGridHandler(this);
-    private EnergyStorage energyStorage = createEnergyStorage(0);
+    private final SimpleEnergyStorage energyStorage = createEnergyStorage();
     private RedstoneMode redstoneMode = RedstoneMode.IGNORE;
     private int sortingType;
     private int sortingDirection;
@@ -241,9 +242,6 @@ public class PortableGridBlockEntity extends BaseBlockEntity implements IGrid, I
         this.tabPage = WirelessGridItem.getTabPage(stack);
         this.size = WirelessGridItem.getSize(stack);
 
-        IEnergyStorage itemEnergy = ItemEnergyStorageFactory.get(stack);
-        this.energyStorage = createEnergyStorage(itemEnergy == null ? 0 : itemEnergy.getEnergyStored());
-
         if (stack.hasTag()) {
             for (int i = 0; i < 4; ++i) {
                 StackUtils.readItems(filter, i, stack.getTag());
@@ -265,10 +263,11 @@ public class PortableGridBlockEntity extends BaseBlockEntity implements IGrid, I
             }
         }
 
+        EnergyItems.applyPlacementCharge(stack, EnergyStorage.SIDED.find(level, worldPosition, null));
         setChanged();
     }
 
-    public void applyDataFromBlockEntityToItem(ItemStack stack) {
+    public ItemStack applyDataFromBlockEntityToItem(ItemStack stack) {
         stack.setTag(new CompoundTag());
 
         stack.getTag().putInt(GridNetworkNode.NBT_SORTING_DIRECTION, sortingDirection);
@@ -289,11 +288,6 @@ public class PortableGridBlockEntity extends BaseBlockEntity implements IGrid, I
             stack.getTag().put(NBT_ENCHANTMENTS, enchants);
         }
 
-        IEnergyStorage itemEnergy = ItemEnergyStorageFactory.get(stack);
-        if (itemEnergy != null) {
-            itemEnergy.receiveEnergy(energyStorage.getEnergyStored(), false);
-        }
-
         for (int i = 0; i < 4; ++i) {
             StackUtils.writeItems(filter, i, stack.getTag());
         }
@@ -301,10 +295,11 @@ public class PortableGridBlockEntity extends BaseBlockEntity implements IGrid, I
         StackUtils.writeItems(disk, 4, stack.getTag());
 
         redstoneMode.write(stack.getTag());
+        return EnergyItems.initializeDrop(stack, energyStorage.getAmount());
     }
 
-    private EnergyStorage createEnergyStorage(int energyStored) {
-        EnergyStorage storage = new EnergyStorage(
+    private SimpleEnergyStorage createEnergyStorage() {
+        return new SimpleEnergyStorage(
             RS.SERVER_CONFIG.getPortableGrid().getCapacity(),
             RS.SERVER_CONFIG.getPortableGrid().getCapacity(),
             RS.SERVER_CONFIG.getPortableGrid().getCapacity()
@@ -312,10 +307,11 @@ public class PortableGridBlockEntity extends BaseBlockEntity implements IGrid, I
             @Override
             protected void onFinalCommit() {
                 setChanged();
+                if (level != null && !level.isClientSide && !isRemoved()) {
+                    updateState();
+                }
             }
         };
-        storage.receiveEnergy(energyStored, false);
-        return storage;
     }
 
     @Override
@@ -565,7 +561,7 @@ public class PortableGridBlockEntity extends BaseBlockEntity implements IGrid, I
 
         if (RS.SERVER_CONFIG.getPortableGrid().getUseEnergy() &&
             type != PortableGridBlockItem.Type.CREATIVE &&
-            energyStorage.getEnergyStored() <= RS.SERVER_CONFIG.getPortableGrid().getOpenUsage()) {
+            energyStorage.getAmount() <= RS.SERVER_CONFIG.getPortableGrid().getOpenUsage()) {
             return false;
         }
 
@@ -598,16 +594,17 @@ public class PortableGridBlockEntity extends BaseBlockEntity implements IGrid, I
         if (RS.SERVER_CONFIG.getPortableGrid().getUseEnergy() &&
             type != PortableGridBlockItem.Type.CREATIVE &&
             redstoneMode.isEnabled(level.hasNeighborSignal(worldPosition))) {
-            energyStorage.extractEnergy(energy, false);
-
-            updateState();
+            try (Transaction tx = Transaction.openOuter()) {
+                energyStorage.extract(energy, tx);
+                tx.commit();
+            }
         }
     }
 
     @Override
     public int getEnergy() {
         if (RS.SERVER_CONFIG.getPortableGrid().getUseEnergy() && type != PortableGridBlockItem.Type.CREATIVE) {
-            return energyStorage.getEnergyStored();
+            return (int) energyStorage.getAmount();
         }
 
         return RS.SERVER_CONFIG.getPortableGrid().getCapacity();
@@ -672,7 +669,7 @@ public class PortableGridBlockEntity extends BaseBlockEntity implements IGrid, I
         StackUtils.writeItems(disk, 0, tag);
         StackUtils.writeItems(filter, 1, tag);
 
-        tag.putInt(NBT_ENERGY, energyStorage.getEnergyStored());
+        tag.putInt(NBT_ENERGY, (int) energyStorage.getAmount());
 
         redstoneMode.write(tag);
 
@@ -720,7 +717,7 @@ public class PortableGridBlockEntity extends BaseBlockEntity implements IGrid, I
         StackUtils.readItems(filter, 1, tag);
 
         if (tag.contains(NBT_ENERGY)) {
-            energyStorage = createEnergyStorage(tag.getInt(NBT_ENERGY));
+            energyStorage.amount = Math.max(0, Math.min(energyStorage.getCapacity(), tag.getInt(NBT_ENERGY)));
         }
 
         redstoneMode = RedstoneMode.read(tag);
@@ -752,7 +749,7 @@ public class PortableGridBlockEntity extends BaseBlockEntity implements IGrid, I
         clientGridType = GridType.values()[tag.getInt(NBT_TYPE)];
     }
 
-    public IEnergyStorage getEnergyStorage() {
+    public EnergyStorage getEnergyStorage() {
         return energyStorage;
     }
 

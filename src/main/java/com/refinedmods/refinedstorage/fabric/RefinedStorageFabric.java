@@ -9,7 +9,7 @@ import com.refinedmods.refinedstorage.RSItems;
 import com.refinedmods.refinedstorage.RSLootFunctions;
 import com.refinedmods.refinedstorage.RSRecipeSerializers;
 import com.refinedmods.refinedstorage.apiimpl.API;
-import com.refinedmods.refinedstorage.energy.RSEnergyStorage;
+import com.refinedmods.refinedstorage.energy.FabricEnergyRegistration;
 import com.refinedmods.refinedstorage.setup.CommonSetup;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.loader.api.FabricLoader;
@@ -17,12 +17,14 @@ import net.fabricmc.loader.api.FabricLoader;
 public final class RefinedStorageFabric implements ModInitializer {
     @Override
     public void onInitialize() {
-        RS.SERVER_CONFIG.getSpec().load(FabricLoader.getInstance().getConfigDir().resolve("refinedstorage-server.json"));
+        var configDir = FabricLoader.getInstance().getConfigDir();
+        RS.SERVER_CONFIG.getSpec().load(configDir.resolve("refinedstorage-server.json"));
+        RS.WIRELESS_CRAFTING_GRID_CONFIG.load(configDir);
         RSBlocks.register();
         RSItems.register();
         RSBlockEntities.register();
         FabricTransferRegistration.register();
-        RSEnergyStorage.register();
+        FabricEnergyRegistration.register();
         RSContainerMenus.register();
         RSRecipeSerializers.register();
         RSLootFunctions.register();

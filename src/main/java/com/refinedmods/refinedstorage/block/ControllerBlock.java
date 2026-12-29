@@ -7,8 +7,8 @@ import com.refinedmods.refinedstorage.apiimpl.API;
 import com.refinedmods.refinedstorage.apiimpl.network.Network;
 import com.refinedmods.refinedstorage.blockentity.ControllerBlockEntity;
 import com.refinedmods.refinedstorage.container.ControllerContainerMenu;
-import com.refinedmods.refinedstorage.energy.ItemEnergyStorageFactory;
-import com.refinedmods.refinedstorage.transfer.energy.IEnergyStorage;
+import com.refinedmods.refinedstorage.energy.EnergyItems;
+import team.reborn.energy.api.EnergyStorage;
 import com.refinedmods.refinedstorage.util.BlockUtils;
 import com.refinedmods.refinedstorage.util.ColorMap;
 import com.refinedmods.refinedstorage.util.NetworkUtils;
@@ -65,11 +65,7 @@ public class ControllerBlock extends BaseBlock implements EntityBlock {
         super.setPlacedBy(level, pos, state, entity, stack);
 
         if (!level.isClientSide) {
-            IEnergyStorage energyFromStack = ItemEnergyStorageFactory.get(stack);
-            BlockEntity blockEntity = level.getBlockEntity(pos);
-            if (energyFromStack != null && blockEntity instanceof ControllerBlockEntity controller) {
-                controller.getNetwork().getEnergyStorage().receiveEnergy(energyFromStack.getEnergyStored(), false);
-            }
+            EnergyItems.applyPlacementCharge(stack, EnergyStorage.SIDED.find(level, pos, null));
         }
     }
 

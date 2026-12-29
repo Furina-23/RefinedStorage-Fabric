@@ -6,6 +6,7 @@ import com.refinedmods.refinedstorage.RSKeyBindings;
 import com.refinedmods.refinedstorage.inventory.player.PlayerSlot;
 import com.refinedmods.refinedstorage.network.OpenNetworkItemMessage;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.Container;
@@ -49,6 +50,7 @@ public class KeyInputListener {
 
     public static void onClientTick(Minecraft client) {
         if (client.player != null) {
+            boolean openCraftingGrid = RSKeyBindings.OPEN_WIRELESS_CRAFTING_GRID.consumeClick() && Screen.hasControlDown();
             if (RSKeyBindings.OPEN_WIRELESS_GRID.consumeClick()) {
                 findAndOpen(RSItems.WIRELESS_GRID.get(), RSItems.CREATIVE_WIRELESS_GRID.get());
             } else if (RSKeyBindings.OPEN_WIRELESS_FLUID_GRID.consumeClick()) {
@@ -57,6 +59,8 @@ public class KeyInputListener {
                 findAndOpen(RSItems.PORTABLE_GRID.get(), RSItems.CREATIVE_PORTABLE_GRID.get());
             } else if (RSKeyBindings.OPEN_WIRELESS_CRAFTING_MONITOR.consumeClick()) {
                 findAndOpen(RSItems.WIRELESS_CRAFTING_MONITOR.get(), RSItems.CREATIVE_WIRELESS_CRAFTING_MONITOR.get());
+            } else if (openCraftingGrid) {
+                findAndOpen(RSItems.WIRELESS_CRAFTING_GRID.get(), RSItems.CREATIVE_WIRELESS_CRAFTING_GRID.get());
             }
         }
     }

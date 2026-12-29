@@ -22,6 +22,9 @@
     "client": [
       "com.refinedmods.refinedstorage.fabric.RefinedStorageFabricClient"
     ],
+    "jei_mod_plugin": [
+      "com.refinedmods.refinedstorage.integration.jei.RSJeiPlugin"
+    ],
     "fabric-datagen": [
       "com.refinedmods.refinedstorage.datageneration.DataGenerators"
     ]
@@ -35,5 +38,8 @@
     "java": ">=17",
     "fabric-api": ">=0.92.12",
     "team_reborn_energy": ">=3.0.0 <4.0.0"
+  },
+  "breaks": {
+    "refinedstorageaddons": "*"
   }
 }

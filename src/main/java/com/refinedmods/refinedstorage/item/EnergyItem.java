@@ -7,7 +7,8 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
-import com.refinedmods.refinedstorage.transfer.energy.IEnergyStorage;
+import com.refinedmods.refinedstorage.energy.EnergyItems;
+import team.reborn.energy.api.EnergyStorage;
 
 import javax.annotation.Nullable;
 import java.util.List;
@@ -33,21 +34,21 @@ public abstract class EnergyItem extends Item {
 
     @Override
     public int getBarWidth(ItemStack stack) {
-        IEnergyStorage energy = new com.refinedmods.refinedstorage.energy.ItemEnergyStorage(stack, energyCapacity.get());
-        if (energy == null) {
+        EnergyStorage energy = EnergyItems.view(stack);
+        if (energy == EnergyStorage.EMPTY) {
             return 0;
         }
-        float stored = (float) energy.getEnergyStored() / (float) energy.getMaxEnergyStored();
+        float stored = (float) energy.getAmount() / (float) energy.getCapacity();
         return Math.round(stored * 13F);
     }
 
     @Override
     public int getBarColor(ItemStack stack) {
-        IEnergyStorage energy = new com.refinedmods.refinedstorage.energy.ItemEnergyStorage(stack, energyCapacity.get());
-        if (energy == null) {
+        EnergyStorage energy = EnergyItems.view(stack);
+        if (energy == EnergyStorage.EMPTY) {
             return super.getBarColor(stack);
         }
-        return Mth.hsvToRgb(Math.max(0.0F, (float) energy.getEnergyStored() / (float) energy.getMaxEnergyStored()) / 3.0F, 1.0F, 1.0F);
+        return Mth.hsvToRgb(Math.max(0.0F, (float) energy.getAmount() / (float) energy.getCapacity()) / 3.0F, 1.0F, 1.0F);
     }
 
     @Override
@@ -55,8 +56,8 @@ public abstract class EnergyItem extends Item {
         super.appendHoverText(stack, level, tooltip, flag);
 
         if (!creative) {
-            IEnergyStorage energy = new com.refinedmods.refinedstorage.energy.ItemEnergyStorage(stack, energyCapacity.get());
-            tooltip.add(Component.translatable("misc.refinedstorage.energy_stored", energy.getEnergyStored(), energy.getMaxEnergyStored()).setStyle(Styles.GRAY));
+            EnergyStorage energy = EnergyItems.view(stack);
+            tooltip.add(Component.translatable("misc.refinedstorage.energy_stored", energy.getAmount(), energy.getCapacity()).setStyle(Styles.GRAY));
         }
     }
 }

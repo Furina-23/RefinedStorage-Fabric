@@ -7,7 +7,11 @@ them to store items and fluids on a massively expandable device network.</p>
  [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE.md)
 </div>
 
+[简体中文](README.zh-CN.md)
+
 This project is an unofficial Fabric port of Refined Storage.
+
+The Fabric port of [Refined Storage Addons](https://github.com/Furina-23/RefinedStorageAddons-Fabric) has been merged into Refined Storage Fabric. The Wireless Crafting Grid is now built in.
 
 The original mod was created and maintained by [Raoul van den Berge](https://github.com/raoulvdberge) and the [Refined Mods](https://github.com/refinedmods) team. We sincerely thank them and all contributors for their work.
 

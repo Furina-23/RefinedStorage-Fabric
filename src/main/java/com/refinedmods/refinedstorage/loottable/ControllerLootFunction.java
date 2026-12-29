@@ -5,8 +5,7 @@ import com.google.gson.JsonObject;
 import com.refinedmods.refinedstorage.RSLootFunctions;
 import com.refinedmods.refinedstorage.api.network.INetwork;
 import com.refinedmods.refinedstorage.blockentity.ControllerBlockEntity;
-import com.refinedmods.refinedstorage.energy.ItemEnergyStorageFactory;
-import com.refinedmods.refinedstorage.transfer.energy.IEnergyStorage;
+import com.refinedmods.refinedstorage.energy.EnergyItems;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.storage.loot.LootContext;
@@ -31,10 +30,7 @@ public class ControllerLootFunction extends LootItemConditionalFunction {
         if (blockEntity instanceof ControllerBlockEntity) {
             INetwork network = ((ControllerBlockEntity) blockEntity).getRemovedNetwork() == null ? ((ControllerBlockEntity) blockEntity).getNetwork() : ((ControllerBlockEntity) blockEntity).getRemovedNetwork();
 
-            IEnergyStorage energy = ItemEnergyStorageFactory.get(itemStack);
-            if (energy != null) {
-                energy.receiveEnergy(network.getEnergyStorage().getEnergyStored(), false);
-            }
+            return EnergyItems.initializeDrop(itemStack, network.getEnergyStorage().getAmount());
         }
 
         return itemStack;

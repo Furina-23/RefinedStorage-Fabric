@@ -30,7 +30,7 @@ import com.refinedmods.refinedstorage.apiimpl.storage.cache.ItemStorageCache;
 import com.refinedmods.refinedstorage.apiimpl.storage.tracker.FluidStorageTracker;
 import com.refinedmods.refinedstorage.apiimpl.storage.tracker.ItemStorageTracker;
 import com.refinedmods.refinedstorage.block.ControllerBlock;
-import com.refinedmods.refinedstorage.energy.BaseEnergyStorage;
+import com.refinedmods.refinedstorage.energy.ControllerEnergy;
 import com.refinedmods.refinedstorage.blockentity.ControllerBlockEntity;
 import com.refinedmods.refinedstorage.blockentity.config.IRedstoneConfigurable;
 import com.refinedmods.refinedstorage.blockentity.config.RedstoneMode;
@@ -43,7 +43,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import com.refinedmods.refinedstorage.transfer.energy.IEnergyStorage;
+import team.reborn.energy.api.EnergyStorage;
 import com.refinedmods.refinedstorage.transfer.FluidStack;
 import com.refinedmods.refinedstorage.transfer.item.ItemHandlerHelper;
 import org.apache.logging.log4j.LogManager;
@@ -58,7 +58,6 @@ public class Network implements INetwork, IRedstoneConfigurable {
     private static final int THROTTLE_ACTIVE_TO_INACTIVE = 4;
     private static final int THROTTLE_ENERGY_TYPE_CHANGE = 20;
 
-    private static final String NBT_ENERGY = "Energy";
     private static final String NBT_ITEM_STORAGE_TRACKER_ID = "ItemStorageTrackerId";
     private static final String NBT_FLUID_STORAGE_TRACKER_ID = "FluidStorageTrackerId";
 
@@ -72,12 +71,8 @@ public class Network implements INetwork, IRedstoneConfigurable {
     private final ISecurityManager securityManager = new SecurityManager(this);
     private final IStorageCache<ItemStack> itemStorage = new ItemStorageCache(this);
     private final IStorageCache<FluidStack> fluidStorage = new FluidStorageCache(this);
-    private final BaseEnergyStorage energy = new BaseEnergyStorage(RS.SERVER_CONFIG.getController().getCapacity(), RS.SERVER_CONFIG.getController().getMaxTransfer(), 0) {
-        @Override
-        protected void onFinalCommit() {
-            markDirty();
-        }
-    };
+    private final ControllerEnergy energy = new ControllerEnergy(RS.SERVER_CONFIG.getController().getCapacity(),
+        RS.SERVER_CONFIG.getController().getMaxTransfer(), this::markDirty);
     private final RootNetworkNode root;
     private final BlockPos pos;
     private final Level level;
@@ -116,11 +111,11 @@ public class Network implements INetwork, IRedstoneConfigurable {
         });
     }
 
-    public static int getEnergyScaled(int stored, int capacity, int scale) {
+    public static int getEnergyScaled(long stored, long capacity, int scale) {
         return (int) ((float) stored / (float) capacity * (float) scale);
     }
 
-    public static ControllerBlock.EnergyType getEnergyType(int stored, int capacity) {
+    public static ControllerBlock.EnergyType getEnergyType(long stored, long capacity) {
         int energy = getEnergyScaled(stored, capacity, 100);
 
         if (energy <= 0) {
@@ -145,7 +140,7 @@ public class Network implements INetwork, IRedstoneConfigurable {
 
     @Override
     public boolean canRun() {
-        return amILoaded && energy.getEnergyStored() >= getEnergyUsage() && redstoneMode.isEnabled(redstonePowered);
+        return amILoaded && energy.input().getAmount() >= getEnergyUsage() && redstoneMode.isEnabled(redstonePowered);
     }
 
     public void setRedstonePowered(boolean redstonePowered) {
@@ -191,13 +186,9 @@ public class Network implements INetwork, IRedstoneConfigurable {
             }
 
             if (type == NetworkType.NORMAL) {
-                if (!RS.SERVER_CONFIG.getController().getUseEnergy()) {
-                    energy.setStored(this.energy.getMaxEnergyStored());
-                } else {
-                    energy.extractEnergyBypassCanExtract(getEnergyUsage(), false);
-                }
+                energy.tick(!RS.SERVER_CONFIG.getController().getUseEnergy(), getEnergyUsage());
             } else if (type == NetworkType.CREATIVE) {
-                energy.setStored(energy.getMaxEnergyStored());
+                energy.tick(true, 0);
             }
 
             boolean canRun = canRun();
@@ -522,9 +513,7 @@ public class Network implements INetwork, IRedstoneConfigurable {
 
     @Override
     public INetwork readFromNbt(CompoundTag tag) {
-        if (tag.contains(NBT_ENERGY)) {
-            this.energy.setStored(tag.getInt(NBT_ENERGY));
-        }
+        energy.load(tag);
 
         redstoneMode = RedstoneMode.read(tag);
 
@@ -543,7 +532,7 @@ public class Network implements INetwork, IRedstoneConfigurable {
 
     @Override
     public CompoundTag writeToNbt(CompoundTag tag) {
-        tag.putInt(NBT_ENERGY, this.energy.getEnergyStored());
+        energy.save(tag);
 
         redstoneMode.write(tag);
 
@@ -574,7 +563,7 @@ public class Network implements INetwork, IRedstoneConfigurable {
             return ControllerBlock.EnergyType.OFF;
         }
 
-        return getEnergyType(this.energy.getEnergyStored(), this.energy.getMaxEnergyStored());
+        return getEnergyType(this.energy.input().getAmount(), this.energy.input().getCapacity());
     }
 
     @Override
@@ -612,8 +601,8 @@ public class Network implements INetwork, IRedstoneConfigurable {
     }
 
     @Override
-    public IEnergyStorage getEnergyStorage() {
-        return energy;
+    public EnergyStorage getEnergyStorage() {
+        return energy.input();
     }
 
     @Override
